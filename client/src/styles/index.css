@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Inter', 'Manrope', sans-serif;
+    background-color: #070812;
+    color: #F5F4FF;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Sora', sans-serif;
+  }
+}
+
+.spotlight-radial {
+  background: radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.16), rgba(124, 58, 237, 0.18) 40%, transparent 72%);
+}

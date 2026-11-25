@@ -1,0 +1,18 @@
+node_modules/
+client/dist/
+client/build/
+server/.env
+client/.env
+.DS_Store
+coverage/
+*.log
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+server/.env
+client/.env
+
+# Dependencies
+node_modules/
