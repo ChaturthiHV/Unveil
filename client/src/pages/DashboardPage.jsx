@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, Plus, ExternalLink } from 'lucide-react';
+import { Award, Plus, ExternalLink, Pin, Send } from 'lucide-react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
@@ -9,6 +9,8 @@ export default function DashboardPage() {
   const [stats, setStats] = useState(null);
   const [bio, setBio] = useState('');
   const [skillsText, setSkillsText] = useState('');
+  const [github, setGithub] = useState('');
+  const [website, setWebsite] = useState('');
   const [savedMsg, setSavedMsg] = useState('');
 
   const loadDash = async () => {
@@ -23,6 +25,8 @@ export default function DashboardPage() {
     if (user) {
       setBio(user.bio || '');
       setSkillsText((user.skills || []).join(', '));
+      setGithub(user.portfolioLinks?.github || '');
+      setWebsite(user.portfolioLinks?.website || '');
     }
   }, [user]);
 
@@ -32,6 +36,7 @@ export default function DashboardPage() {
       const res = await api.patch('/users/me', {
         bio,
         skills: skillsText.split(',').map((s) => s.trim()).filter(Boolean),
+        portfolioLinks: { github, website },
       });
       setUser(res.data.user);
       setSavedMsg('Profile updated!');
@@ -39,6 +44,27 @@ export default function DashboardPage() {
     } catch (err) {
       setSavedMsg(err.response?.data?.message || 'Update failed.');
     }
+  };
+
+  const handleTogglePin = async (entryId) => {
+    const currentPinned = (user.pinnedEntries || []).map((p) => String(p._id || p));
+    const exists = currentPinned.includes(String(entryId));
+    const nextPinned = exists
+      ? currentPinned.filter((id) => id !== String(entryId))
+      : [...currentPinned, String(entryId)].slice(0, 3);
+    try {
+      const res = await api.patch('/users/me', { pinnedEntries: nextPinned });
+      setUser(res.data.user);
+      setSavedMsg(exists ? 'Unpinned from portfolio.' : 'Pinned to top of public portfolio!');
+    } catch (_) {}
+  };
+
+  const handlePublishDraft = async (entryId) => {
+    try {
+      await api.patch(`/entries/${entryId}`, { status: 'published' });
+      setSavedMsg('Draft published to stage!');
+      loadDash();
+    } catch (_) {}
   };
 
   const handleDeleteEntry = async (entryId) => {
@@ -58,6 +84,8 @@ export default function DashboardPage() {
       </div>
     );
   }
+
+  const pinnedSet = new Set((user.pinnedEntries || []).map((p) => String(p._id || p)));
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 space-y-8">
@@ -117,25 +145,52 @@ export default function DashboardPage() {
       <div className="rounded-2xl border border-white/10 bg-[#101224] p-6">
         <h2 className="font-display text-lg font-bold text-white mb-4">My Entries (Drafts &amp; Published)</h2>
         <div className="space-y-3">
-          {(stats?.entries || []).map((e) => (
-            <div key={e._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 p-4">
-              <div>
-                <Link to={`/entries/${e._id}`} className="font-semibold text-white hover:text-amber-300">
-                  {e.title}
-                </Link>
-                <div className="text-xs text-slate-400">
-                  {e.category} • Status: <span className="text-lavender">{e.status}</span> • Votes: {e.voteCount || 0}
+          {(stats?.entries || []).map((e) => {
+            const isPinned = pinnedSet.has(String(e._id));
+            return (
+              <div key={e._id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 p-4">
+                <div>
+                  <Link to={`/entries/${e._id}`} className="font-semibold text-white hover:text-amber-300">
+                    {e.title}
+                  </Link>
+                  <div className="text-xs text-slate-400">
+                    {e.category} • Status: <span className="text-lavender">{e.status}</span> • Votes: {e.voteCount || 0} • Applause: {e.applauseCount || 0}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {e.status === 'draft' && (
+                    <button
+                      type="button"
+                      onClick={() => handlePublishDraft(e._id)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/30"
+                    >
+                      <Send className="h-3 w-3" /> Publish
+                    </button>
+                  )}
+                  {e.status === 'published' && (
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePin(e._id)}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs ${
+                        isPinned
+                          ? 'border-amber-300/40 bg-amber-400/15 text-amber-200'
+                          : 'border-white/15 bg-white/5 text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      <Pin className="h-3 w-3" /> {isPinned ? 'Pinned' : 'Pin'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteEntry(e._id)}
+                    className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs text-red-200 hover:bg-red-500/20"
+                  >
+                    Delete
+                  </button>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => handleDeleteEntry(e._id)}
-                className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs text-red-200 hover:bg-red-500/20"
-              >
-                Delete
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -151,14 +206,34 @@ export default function DashboardPage() {
             className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-white"
           />
         </div>
-        <div>
-          <label className="block text-xs text-slate-300">Skills (comma separated)</label>
-          <input
-            type="text"
-            value={skillsText}
-            onChange={(e) => setSkillsText(e.target.value)}
-            className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-sm text-white"
-          />
+        <div className="grid sm:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs text-slate-300">Skills (comma separated)</label>
+            <input
+              type="text"
+              value={skillsText}
+              onChange={(e) => setSkillsText(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-sm text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-slate-300">GitHub URL</label>
+            <input
+              type="url"
+              value={github}
+              onChange={(e) => setGithub(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-sm text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-slate-300">Portfolio Website</label>
+            <input
+              type="url"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-sm text-white"
+            />
+          </div>
         </div>
         <button type="submit" className="rounded-xl bg-violet-600 px-5 py-2 text-xs font-semibold text-white hover:bg-violet-500">
           Save Profile

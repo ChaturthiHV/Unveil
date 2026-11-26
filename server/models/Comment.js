@@ -6,6 +6,12 @@ const commentSchema = new mongoose.Schema(
     authorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     parentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Comment', default: null },
     content: { type: String, required: true, trim: true, maxlength: 1000 },
+    timestampSec: { type: Number, default: null, min: 0 },
+    feedbackCategory: {
+      type: String,
+      enum: ['praise', 'critique', 'question', 'collab'],
+      default: 'praise',
+    },
     isAnonymousFeedback: { type: Boolean, default: false },
     isHidden: { type: Boolean, default: false },
   },

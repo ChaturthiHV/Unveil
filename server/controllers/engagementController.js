@@ -31,7 +31,6 @@ const toggleVote = async (req, res, next) => {
       return res.status(400).json({ message: 'Self-voting is not allowed on UNVEIL.' });
     }
 
-    // Detect suspicious rapid voting across multiple entries by same user
     const recentVotesCount = await Vote.countDocuments({
       userId: req.user._id,
       createdAt: { $gte: new Date(Date.now() - 60 * 1000) },
@@ -100,6 +99,32 @@ const toggleVote = async (req, res, next) => {
   }
 };
 
+const sendApplause = async (req, res, next) => {
+  try {
+    const entryId = req.params.id;
+    const count = Math.min(10, Math.max(1, Number(req.body.count) || 1));
+    const entry = await Entry.findByIdAndUpdate(
+      entryId,
+      { $inc: { applauseCount: count } },
+      { new: true }
+    );
+    if (!entry) return res.status(404).json({ message: 'Entry not found.' });
+
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('applause:burst', {
+        entryId: String(entryId),
+        applauseCount: entry.applauseCount,
+        burst: count,
+      });
+    }
+
+    res.json({ applauseCount: entry.applauseCount });
+  } catch (err) {
+    next(err);
+  }
+};
+
 const getComments = async (req, res, next) => {
   try {
     const comments = await Comment.find({ entryId: req.params.id, isHidden: false })
@@ -122,15 +147,32 @@ const getComments = async (req, res, next) => {
 
 const createComment = async (req, res, next) => {
   try {
-    const { content, parentId = null, isAnonymousFeedback = false } = req.body;
+    const {
+      content,
+      parentId = null,
+      isAnonymousFeedback = false,
+      timestampSec = null,
+      feedbackCategory = 'praise',
+    } = req.body;
     const entry = await Entry.findById(req.params.id);
     if (!entry) return res.status(404).json({ message: 'Entry not found.' });
+
+    const parsedTime =
+      timestampSec !== null && timestampSec !== '' && !Number.isNaN(Number(timestampSec))
+        ? Math.max(0, Math.round(Number(timestampSec)))
+        : null;
+
+    const validCategory = ['praise', 'critique', 'question', 'collab'].includes(feedbackCategory)
+      ? feedbackCategory
+      : 'praise';
 
     const comment = await Comment.create({
       entryId: entry._id,
       authorId: req.user._id,
       parentId: parentId || null,
       content,
+      timestampSec: parsedTime,
+      feedbackCategory: validCategory,
       isAnonymousFeedback: Boolean(isAnonymousFeedback),
     });
 
@@ -144,7 +186,7 @@ const createComment = async (req, res, next) => {
         type: parentId ? 'reply' : 'comment',
         message: isAnonymousFeedback
           ? `Someone left anonymous constructive feedback on "${entry.title}".`
-          : `${req.user.fullName} commented on "${entry.title}".`,
+          : `${req.user.fullName} left ${validCategory} feedback on "${entry.title}".`,
         link: `/entries/${entry._id}`,
       });
       const io = req.app.get('io');
@@ -248,6 +290,7 @@ const getFeedbackSummary = async (req, res, next) => {
 
 module.exports = {
   toggleVote,
+  sendApplause,
   getComments,
   createComment,
   updateComment,

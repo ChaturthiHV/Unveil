@@ -22,6 +22,7 @@ const entrySchema = new mongoose.Schema(
     thumbnailUrl: { type: String, default: '' },
     externalProjectUrl: { type: String, default: '' },
     openToCollaborators: { type: Boolean, default: false },
+    collaborationNote: { type: String, maxlength: 300, default: '' },
     status: {
       type: String,
       enum: ['draft', 'published', 'hidden'],
@@ -29,6 +30,7 @@ const entrySchema = new mongoose.Schema(
       index: true,
     },
     voteCount: { type: Number, default: 0, min: 0 },
+    applauseCount: { type: Number, default: 0, min: 0 },
     trendingScore: { type: Number, default: 0, index: true },
     commentCount: { type: Number, default: 0, min: 0 },
     viewCount: { type: Number, default: 0, min: 0 },

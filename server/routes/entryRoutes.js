@@ -9,6 +9,7 @@ const {
 } = require('../controllers/entryController');
 const {
   toggleVote,
+  sendApplause,
   getComments,
   createComment,
   submitFeedbackChip,
@@ -38,6 +39,7 @@ router.patch('/:id', protect, updateEntry);
 router.delete('/:id', protect, deleteEntry);
 
 router.post('/:id/vote', protect, voteLimiter, toggleVote);
+router.post('/:id/applause', sendApplause);
 router.get('/:id/comments', getComments);
 router.post(
   '/:id/comments',

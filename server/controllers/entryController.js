@@ -8,18 +8,44 @@ const inferMediaType = (mimetype, externalUrl) => {
     if (mimetype.startsWith('audio/')) return 'audio';
     if (mimetype.startsWith('video/')) return 'video';
   }
-  if (externalUrl && (externalUrl.includes('youtube.com') || externalUrl.includes('youtu.be') || externalUrl.includes('vimeo.com'))) {
+  if (
+    externalUrl &&
+    (externalUrl.includes('youtube.com') ||
+      externalUrl.includes('youtu.be') ||
+      externalUrl.includes('vimeo.com'))
+  ) {
     return 'embed';
   }
   return 'link';
 };
 
+const resolveUploadedUrl = (req, uploadedFile) => {
+  if (!uploadedFile) return '';
+  if (uploadedFile.path && /^https?:\/\//i.test(uploadedFile.path)) {
+    return uploadedFile.path;
+  }
+  if (uploadedFile.filename) {
+    const base = `${req.protocol}://${req.get('host')}`;
+    return `${base}/uploads/${uploadedFile.filename}`;
+  }
+  return '';
+};
+
 const createEntry = async (req, res, next) => {
   try {
-    const { title, description, category, tags, externalProjectUrl, status = 'published', openToCollaborators = false } = req.body;
+    const {
+      title,
+      description,
+      category,
+      tags,
+      externalProjectUrl,
+      status = 'published',
+      openToCollaborators = false,
+      collaborationNote = '',
+    } = req.body;
     const uploadedFile = req.file;
 
-    const mediaUrl = uploadedFile?.path || req.body.mediaUrl || '';
+    const mediaUrl = resolveUploadedUrl(req, uploadedFile) || req.body.mediaUrl || '';
     const cloudinaryPublicId = uploadedFile?.filename || '';
     const mediaType = inferMediaType(uploadedFile?.mimetype, externalProjectUrl || mediaUrl);
 
@@ -42,6 +68,7 @@ const createEntry = async (req, res, next) => {
       thumbnailUrl: mediaType === 'image' ? mediaUrl : req.body.thumbnailUrl || '',
       externalProjectUrl: externalProjectUrl || '',
       openToCollaborators: openToCollaborators === true || openToCollaborators === 'true',
+      collaborationNote: String(collaborationNote || '').trim(),
       status: ['draft', 'published'].includes(status) ? status : 'published',
     });
 
@@ -130,7 +157,6 @@ const listEntries = async (req, res, next) => {
       .populate('author', 'fullName username avatarUrl badges isFeatured');
 
     if (type === 'hidden' && entries.length > 1) {
-      // Avoid repeating the same creator consecutively in Hidden Gems
       const spaced = [];
       const remaining = [...entries];
       while (remaining.length) {
@@ -184,7 +210,16 @@ const updateEntry = async (req, res, next) => {
       return res.status(403).json({ message: 'Not authorized to update this entry.' });
     }
 
-    const updatable = ['title', 'description', 'category', 'tags', 'externalProjectUrl', 'status', 'openToCollaborators'];
+    const updatable = [
+      'title',
+      'description',
+      'category',
+      'tags',
+      'externalProjectUrl',
+      'status',
+      'openToCollaborators',
+      'collaborationNote',
+    ];
     for (const key of updatable) {
       if (req.body[key] !== undefined) {
         if (key === 'tags') {
